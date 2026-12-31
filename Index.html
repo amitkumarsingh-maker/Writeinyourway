@@ -1,0 +1,2797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>InkNote — Handwriting Notes</title>
+  <style>
+    :root {
+      --bg: #f2f3f7;
+      --surface: #ffffff;
+      --surface-2: #f6f7fa;
+      --border: #e3e6ee;
+      --text: #1c1e24;
+      --muted: #6c7280;
+      --accent: #0068ff;
+      --accent-soft: #e8f0fe;
+      --danger: #d93025;
+      --danger-soft: #fce8e6;
+      --shadow-page: 0 8px 28px rgba(18, 28, 48, 0.09);
+      --shadow-float: 0 10px 30px rgba(18, 28, 48, 0.14);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      user-select: none;
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      position: relative;
+      overflow: hidden;
+      padding-top: var(--safe-top);
+    }
+
+    /* ---------- Top Header (One UI Style) ---------- */
+    .topbar {
+      height: 56px;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0 8px;
+      flex-shrink: 0;
+      z-index: 30;
+      transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s, color 0.15s, opacity 0.15s;
+    }
+
+    .icon-btn:active { background: rgba(0, 0, 0, 0.07); }
+    .icon-btn.active { background: var(--accent-soft); color: var(--accent); }
+    .icon-btn:disabled { opacity: 0.3; pointer-events: none; }
+
+    .icon-btn svg {
+      width: 21px;
+      height: 21px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.95;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .title-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 2px;
+    }
+
+    #noteTitle {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      padding: 6px 8px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--text);
+      background: transparent;
+      outline: none;
+      user-select: text;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #noteTitle:focus {
+      background: var(--surface);
+      border-color: var(--border);
+    }
+
+    .save-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #18a957;
+      flex-shrink: 0;
+      transition: background 0.2s, transform 0.2s;
+    }
+
+    .save-dot.saving {
+      background: #f59e0b;
+      transform: scale(1.25);
+    }
+
+    /* ---------- Sub-bar (Floating Pills) ---------- */
+    .subbar {
+      height: 40px;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px 6px;
+      gap: 8px;
+      flex-shrink: 0;
+      z-index: 25;
+      transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+    }
+
+    .pill-group {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid rgba(0, 0, 0, 0.05);
+      box-shadow: 0 2px 8px rgba(18, 28, 48, 0.06);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .mini-btn {
+      height: 26px;
+      min-width: 26px;
+      padding: 0 7px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .mini-btn:active { background: var(--surface-2); }
+    .mini-btn:disabled { opacity: 0.32; pointer-events: none; }
+    .mini-btn.add-page { color: var(--accent); background: var(--accent-soft); padding: 0 10px; }
+
+    .pill-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      padding: 0 5px;
+      min-width: 42px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* ---------- Workspace & Multi-Layer Canvas ---------- */
+    .workspace {
+      flex: 1;
+      overflow: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 8px 12px 104px;
+      position: relative;
+      transition: padding 0.2s ease, background 0.15s ease;
+    }
+
+    .workspace.adjusting {
+      padding-bottom: 186px;
+    }
+
+    .workspace.drag-over {
+      background: #e4edfc;
+      box-shadow: inset 0 0 0 3px var(--accent);
+    }
+
+    .page-sheet {
+      position: relative;
+      margin: 0 auto;
+      width: 100%;
+      max-width: 800px;
+      aspect-ratio: 800 / 1120;
+      border-radius: 14px;
+      box-shadow: var(--shadow-page);
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .page-sheet canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #paperCanvas { z-index: 1; pointer-events: none; }
+    #imageCanvas { z-index: 2; pointer-events: none; }
+    #inkCanvas   { z-index: 3; pointer-events: none; }
+    #liveCanvas  { z-index: 4; touch-action: none; }
+
+    .empty-hint {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 24px;
+      text-align: center;
+      opacity: 0.45;
+      transition: opacity 0.25s ease;
+    }
+
+    .empty-hint.hidden { opacity: 0; }
+    .empty-hint span { font-size: 15px; font-weight: 600; color: #5b6474; }
+    .empty-hint small { font-size: 12px; color: #7b8494; }
+
+    /* ---------- Focus Mode (Hide All Tools) ---------- */
+    .app-shell.focus-mode .topbar {
+      position: fixed;
+      top: var(--safe-top);
+      left: 0;
+      right: 0;
+      opacity: 0;
+      transform: translateY(-120%);
+      pointer-events: none;
+    }
+
+    .app-shell.focus-mode .subbar {
+      position: fixed;
+      top: calc(56px + var(--safe-top));
+      left: 0;
+      right: 0;
+      opacity: 0;
+      transform: translateY(-150%);
+      pointer-events: none;
+    }
+
+    .app-shell.focus-mode .dock {
+      opacity: 0;
+      transform: translateX(-50%) translateY(150%);
+      pointer-events: none;
+    }
+
+    .app-shell.focus-mode .workspace {
+      padding: 12px 12px 24px;
+    }
+
+    .app-shell.focus-mode .adjust-chip {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .focus-restore-btn {
+      position: fixed;
+      top: calc(12px + var(--safe-top));
+      right: 12px;
+      z-index: 90;
+      height: 38px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+      display: none;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .focus-restore-btn svg {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .app-shell.focus-mode .focus-restore-btn {
+      display: inline-flex;
+    }
+
+    /* ---------- Floating Pill Tool Dock (One UI) ---------- */
+    .dock {
+      position: fixed;
+      left: 50%;
+      bottom: calc(14px + var(--safe-bottom));
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(0, 0, 0, 0.06);
+      border-radius: 32px;
+      box-shadow: var(--shadow-float);
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      max-width: calc(100vw - 14px);
+      z-index: 35;
+      transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
+    }
+
+    .tool-btn {
+      width: 40px;
+      height: 44px;
+      border-radius: 22px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.15s, color 0.15s, transform 0.15s;
+    }
+
+    .tool-btn svg {
+      width: 19px;
+      height: 19px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .tool-btn .tiny-label {
+      font-size: 9px;
+      font-weight: 600;
+      line-height: 1;
+    }
+
+    .tool-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 26px;
+      background: var(--border);
+      margin: 0 3px;
+      flex-shrink: 0;
+    }
+
+    .swatch-trigger {
+      width: 36px;
+      height: 44px;
+      border-radius: 22px;
+      border: 1.5px solid transparent;
+      background: transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .swatch-trigger.active {
+      background: var(--surface-2);
+      border-color: var(--border);
+    }
+
+    .color-dot-main {
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1.5px rgba(28, 30, 36, 0.24);
+    }
+
+    .size-dot-preview {
+      border-radius: 50%;
+      background: var(--text);
+    }
+
+    /* ---------- Adjust Chip & Banner ---------- */
+    .adjust-chip {
+      position: fixed;
+      top: calc(104px + var(--safe-top));
+      right: 12px;
+      z-index: 26;
+      background: var(--text);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(15, 22, 36, 0.24);
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .adjust-chip.show { display: inline-flex; }
+
+    .adjust-banner {
+      position: fixed;
+      top: calc(102px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 27;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(0, 104, 255, 0.35);
+      display: none;
+      pointer-events: none;
+      white-space: nowrap;
+      max-width: calc(100vw - 24px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .adjust-banner.show { display: block; }
+
+    /* ---------- Image Adjust Floating Bar ---------- */
+    .image-adjust-bar {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(80px + var(--safe-bottom));
+      width: min(500px, calc(100vw - 20px));
+      border-radius: 24px;
+      border: 1px solid rgba(0, 0, 0, 0.06);
+      z-index: 45;
+      background: var(--surface);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.16);
+      padding: 12px 14px;
+      display: none;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .image-adjust-bar.open { display: flex; }
+
+    .img-adj-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      justify-content: space-between;
+    }
+
+    .img-adj-label { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+    .img-adj-val { font-size: 12px; font-weight: 700; color: var(--text); min-width: 38px; text-align: right; }
+
+    .adj-btn {
+      flex: 1;
+      min-width: 0;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0 5px;
+      white-space: nowrap;
+    }
+
+    .adj-btn:active { background: var(--border); }
+    .adj-btn:disabled { opacity: 0.4; pointer-events: none; }
+    .adj-btn.danger { color: var(--danger); background: var(--danger-soft); border-color: #f5d0d0; }
+    .adj-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); flex: 1.3; }
+
+    /* ---------- Lasso Floating Bar ---------- */
+    .lasso-bar {
+      position: fixed;
+      z-index: 50;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 10px 28px rgba(18, 28, 48, 0.18);
+      padding: 6px;
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      max-width: calc(100vw - 16px);
+    }
+
+    .lasso-bar.open { display: flex; }
+    .lasso-bar-row { display: flex; align-items: center; gap: 4px; }
+
+    .lasso-btn {
+      height: 32px;
+      padding: 0 9px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .lasso-btn.danger { color: var(--danger); background: var(--danger-soft); border-color: #f5d0d0; }
+    .lasso-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    .lasso-swatch-row {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 4px 2px 2px;
+      border-top: 1px solid var(--border);
+    }
+
+    .lasso-swatch-row.open { display: flex; }
+
+    .lasso-swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1.5px rgba(28, 30, 36, 0.24);
+      cursor: pointer;
+      padding: 0;
+    }
+
+    /* ---------- Popovers ---------- */
+    .popover {
+      position: fixed;
+      background: var(--surface);
+      border: 1px solid rgba(0, 0, 0, 0.06);
+      border-radius: 24px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.18);
+      padding: 16px;
+      z-index: 60;
+      display: none;
+      width: min(326px, calc(100vw - 20px));
+    }
+
+    .popover.open { display: block; }
+
+    #brushPopover {
+      bottom: calc(82px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    #imagePopover {
+      top: calc(58px + var(--safe-top));
+      right: 52px;
+      width: min(268px, calc(100vw - 20px));
+      padding: 10px;
+    }
+
+    #morePopover {
+      top: calc(58px + var(--safe-top));
+      right: 10px;
+      width: min(272px, calc(100vw - 20px));
+      padding: 14px;
+    }
+
+    .pop-section { margin-bottom: 12px; }
+    .pop-section:last-child { margin-bottom: 0; }
+
+    .pop-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .stroke-preview-box {
+      height: 44px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+
+    .swatch-row { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+
+    .swatch-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1.5px rgba(28, 30, 36, 0.22);
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.12s;
+    }
+
+    .swatch-btn.selected { box-shadow: 0 0 0 2.5px var(--accent); transform: scale(1.1); }
+
+    .custom-color-wrap {
+      position: relative;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1.5px rgba(28, 30, 36, 0.22);
+      background: conic-gradient(#ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6, #ef4444);
+      cursor: pointer;
+    }
+
+    .custom-color-wrap input[type="color"] {
+      position: absolute;
+      inset: -6px;
+      width: 44px;
+      height: 44px;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; height: 22px; }
+
+    .seg-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .seg-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+
+    .seg-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 7px 4px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .seg-btn.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+    .menu-item {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      border-radius: 11px;
+      padding: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .menu-item:active { background: var(--surface-2); }
+    .menu-item:disabled { opacity: 0.4; pointer-events: none; }
+    .menu-item.danger { color: var(--danger); }
+
+    .menu-item svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    .menu-divider { height: 1px; background: var(--border); margin: 6px 0; }
+
+    /* ---------- Notes Drawer ---------- */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 22, 36, 0.36);
+      z-index: 70;
+      display: none;
+    }
+
+    .drawer-backdrop.open { display: block; }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: min(320px, 86vw);
+      background: var(--bg);
+      border-top-right-radius: 24px;
+      border-bottom-right-radius: 24px;
+      box-shadow: 8px 0 36px rgba(0, 0, 0, 0.18);
+      z-index: 80;
+      transform: translateX(-100%);
+      transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-top: var(--safe-top);
+    }
+
+    .drawer.open { transform: translateX(0); }
+
+    .drawer-head {
+      padding: 16px 18px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .drawer-brand { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+
+    .new-note-btn {
+      margin: 4px 14px 12px;
+      padding: 13px 16px;
+      border-radius: 24px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(0, 104, 255, 0.28);
+      cursor: pointer;
+    }
+
+    .notes-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 2px 12px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .note-card {
+      padding: 12px 14px;
+      border-radius: 18px;
+      border: 1px solid transparent;
+      background: var(--surface);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .note-card.active {
+      background: var(--accent-soft);
+      border-color: rgba(0, 104, 255, 0.30);
+    }
+
+    .note-card-info { flex: 1; min-width: 0; }
+    .note-card-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+    .note-card-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    /* ---------- Confirm Modal ---------- */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 22, 36, 0.42);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: min(320px, 100%);
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 18px 46px rgba(15, 22, 36, 0.28);
+    }
+
+    .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+    .modal-msg { font-size: 14px; color: var(--muted); line-height: 1.45; margin-bottom: 16px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+    .btn-ghost {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-danger {
+      border: none;
+      background: var(--danger);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* ---------- Toast ---------- */
+    .toast {
+      position: fixed;
+      bottom: calc(78px + var(--safe-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(16px);
+      background: #1c1e24;
+      color: #fff;
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 120;
+      transition: opacity 0.2s, transform 0.2s;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 420px) {
+      .dock { padding: 5px 5px; gap: 1px; }
+      .tool-btn { width: 35px; height: 42px; }
+      .swatch-trigger { width: 31px; height: 42px; }
+      .mini-btn { height: 24px; min-width: 22px; padding: 0 5px; font-size: 12px; }
+      .pill-label { font-size: 11px; min-width: 34px; padding: 0 3px; }
+    }
+
+    #printArea { display: none; }
+
+    @media print {
+      @page { margin: 0; }
+      html, body { height: auto; overflow: visible; background: #fff; }
+      .app-shell, .popover, .drawer, .drawer-backdrop, .modal-backdrop, .toast,
+      .image-adjust-bar, .adjust-chip, .adjust-banner, .lasso-bar, .focus-restore-btn {
+        display: none !important;
+      }
+      #printArea { display: block !important; }
+      #printArea img {
+        display: block;
+        width: 100%;
+        height: auto;
+        page-break-after: always;
+        break-after: page;
+      }
+      #printArea img:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <button class="icon-btn" id="menuBtn" type="button" aria-label="Open notes list">
+        <svg viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      </button>
+
+      <div class="title-wrap">
+        <input id="noteTitle" type="text" maxlength="60" placeholder="Untitled Note" aria-label="Note title" />
+        <span class="save-dot" id="saveDot" title="Auto-saved locally"></span>
+      </div>
+
+      <button class="icon-btn" id="focusModeBtn" type="button" aria-label="Hide all tools" title="Focus Mode (Hide all tools)">
+        <svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="m1 1 22 22"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/></svg>
+      </button>
+      <button class="icon-btn" id="imgMenuBtn" type="button" aria-label="Attach image" title="Insert / Paste Image">
+        <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+      <button class="icon-btn" id="undoBtn" type="button" aria-label="Undo" disabled>
+        <svg viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+      </button>
+      <button class="icon-btn" id="redoBtn" type="button" aria-label="Redo" disabled>
+        <svg viewBox="0 0 24 24"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+      </button>
+      <button class="icon-btn" id="moreBtn" type="button" aria-label="More options">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.5" fill="currentColor" stroke="none"/></svg>
+      </button>
+    </header>
+
+    <!-- Sub-bar (Page & Zoom Pills) -->
+    <div class="subbar">
+      <div class="pill-group">
+        <button class="mini-btn" id="prevPageBtn" type="button" aria-label="Previous page">&lsaquo;</button>
+        <span class="pill-label" id="pageIndicator">1 / 1</span>
+        <button class="mini-btn" id="nextPageBtn" type="button" aria-label="Next page">&rsaquo;</button>
+        <button class="mini-btn add-page" id="addPageBtn" type="button" aria-label="Add new page">+ Page</button>
+      </div>
+
+      <div class="pill-group">
+        <button class="mini-btn" id="zoomOutBtn" type="button" aria-label="Zoom out">&minus;</button>
+        <span class="pill-label" id="zoomLabel">100%</span>
+        <button class="mini-btn" id="zoomInBtn" type="button" aria-label="Zoom in">+</button>
+      </div>
+    </div>
+
+    <!-- Scrollable Paper Workspace -->
+    <main class="workspace" id="workspace">
+      <button class="adjust-chip" id="adjustChip" type="button">Adjust Img (1)</button>
+      <div class="adjust-banner" id="adjustBanner">Drag to move, resize, or rotate — Tap Done to write</div>
+
+      <div class="page-sheet" id="pageSheet">
+        <canvas id="paperCanvas"></canvas>
+        <canvas id="imageCanvas"></canvas>
+        <canvas id="inkCanvas"></canvas>
+        <canvas id="liveCanvas"></canvas>
+        <div class="empty-hint" id="emptyHint">
+          <span>Write naturally with your finger, mouse, or stylus</span>
+          <small>Tap + above to insert or paste an image</small>
+        </div>
+      </div>
+    </main>
+
+    <!-- Floating Pill Tool Dock -->
+    <nav class="dock" aria-label="Writing tools">
+      <button class="tool-btn active" type="button" data-tool="pen" title="Ballpoint Pen">
+        <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        <span class="tiny-label">Pen</span>
+      </button>
+      <button class="tool-btn" type="button" data-tool="fountain" title="Fountain Pen">
+        <svg viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+        <span class="tiny-label">Ink</span>
+      </button>
+      <button class="tool-btn" type="button" data-tool="pencil" title="Pencil">
+        <svg viewBox="0 0 24 24"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+        <span class="tiny-label">Pencil</span>
+      </button>
+      <button class="tool-btn" type="button" data-tool="highlighter" title="Highlighter">
+        <svg viewBox="0 0 24 24"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+        <span class="tiny-label">Mark</span>
+      </button>
+      <button class="tool-btn" type="button" data-tool="eraser" title="Eraser">
+        <svg viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>
+        <span class="tiny-label">Erase</span>
+      </button>
+      <button class="tool-btn" type="button" data-tool="lasso" title="Lasso Select">
+        <svg viewBox="0 0 24 24"><path d="M7 22a5 5 0 0 1-2-4"/><path d="M3.3 14A6.8 6.8 0 0 1 2 10c0-4.4 4.5-8 10-8s10 3.6 10 8-4.5 8-10 8a12 12 0 0 1-5-1" stroke-dasharray="3.2 2.4"/><circle cx="7" cy="18" r="2"/></svg>
+        <span class="tiny-label">Lasso</span>
+      </button>
+      <button class="tool-btn" type="button" data-tool="pan" title="Scroll / Pan">
+        <svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+        <span class="tiny-label">Scroll</span>
+      </button>
+
+      <div class="dock-divider"></div>
+
+      <button class="swatch-trigger" id="colorBtn" type="button" title="Ink Color" aria-label="Ink color">
+        <span class="color-dot-main" id="colorDotMain"></span>
+      </button>
+      <button class="swatch-trigger" id="sizeBtn" type="button" title="Stroke Thickness" aria-label="Stroke thickness">
+        <span class="size-dot-preview" id="sizeDotPreview"></span>
+      </button>
+    </nav>
+
+    <!-- Focus Mode Restore Pill -->
+    <button class="focus-restore-btn" id="focusRestoreBtn" type="button" aria-label="Show tools">
+      <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+      <span>Tools</span>
+    </button>
+  </div>
+
+  <!-- Image Adjust Bar -->
+  <div class="image-adjust-bar" id="imageAdjustBar">
+    <div class="img-adj-row">
+      <span class="img-adj-label">Opacity</span>
+      <input type="range" id="imgOpacitySlider" min="0.15" max="1" step="0.01" value="1" />
+      <span class="img-adj-val" id="imgOpacityVal">100%</span>
+    </div>
+    <div class="img-adj-row">
+      <button class="adj-btn" id="imgRot90Btn" type="button">90°</button>
+      <button class="adj-btn" id="imgResetRotBtn" type="button">0°</button>
+      <button class="adj-btn" id="imgBackBtn" type="button">Back</button>
+      <button class="adj-btn" id="imgFrontBtn" type="button">Front</button>
+      <button class="adj-btn danger" id="imgDeleteBtn" type="button">Delete</button>
+      <button class="adj-btn primary" id="imgDoneBtn" type="button">Done</button>
+    </div>
+  </div>
+
+  <!-- Lasso Action Bar -->
+  <div class="lasso-bar" id="lassoBar">
+    <div class="lasso-bar-row">
+      <button class="lasso-btn" id="lassoColorBtn" type="button">Recolor</button>
+      <button class="lasso-btn" id="lassoDupBtn" type="button">Duplicate</button>
+      <button class="lasso-btn danger" id="lassoDelBtn" type="button">Delete</button>
+      <button class="lasso-btn primary" id="lassoDoneBtn" type="button">Done</button>
+    </div>
+    <div class="lasso-swatch-row" id="lassoSwatchRow"></div>
+  </div>
+
+  <!-- Brush Popover -->
+  <div class="popover" id="brushPopover">
+    <div class="stroke-preview-box">
+      <svg width="260" height="40" viewBox="0 0 260 40">
+        <path id="brushPreviewPath" d="M 16 24 C 65 4, 120 38, 175 18 S 225 14, 244 22" fill="none" stroke="#1a3a8a" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div class="pop-section">
+      <div class="pop-label">
+        <span>Thickness</span>
+        <span id="sizeValueLabel">3 px</span>
+      </div>
+      <input type="range" id="sizeSlider" min="1" max="36" step="0.5" value="3" />
+    </div>
+    <div class="pop-section" id="colorSection">
+      <div class="pop-label"><span>Ink Color</span></div>
+      <div class="swatch-row" id="swatchRow"></div>
+    </div>
+  </div>
+
+  <!-- Image Insert Popover -->
+  <div class="popover" id="imagePopover">
+    <button class="menu-item" id="pickGalleryBtn" type="button">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+      Gallery / Choose Image
+    </button>
+    <button class="menu-item" id="pickCameraBtn" type="button">
+      <svg viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      Camera (Take Photo)
+    </button>
+    <button class="menu-item" id="pasteClipBtn" type="button">
+      <svg viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+      Paste from Clipboard
+    </button>
+    <div class="menu-divider"></div>
+    <button class="menu-item" id="openAdjustBtn" type="button">
+      <svg viewBox="0 0 24 24"><path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>
+      <span id="openAdjustLabel">Adjust Images (0)</span>
+    </button>
+  </div>
+
+  <!-- Hidden File Inputs -->
+  <input type="file" id="galleryFileInput" accept="image/*" style="display:none" />
+  <input type="file" id="cameraFileInput" accept="image/*" capture="environment" style="display:none" />
+
+  <!-- More Options Popover -->
+  <div class="popover" id="morePopover">
+    <div class="pop-section">
+      <div class="pop-label"><span>Paper Style</span></div>
+      <div class="seg-grid" id="paperStyleBtns">
+        <button class="seg-btn" type="button" data-style="ruled">Ruled</button>
+        <button class="seg-btn" type="button" data-style="grid">Grid</button>
+        <button class="seg-btn" type="button" data-style="dot">Dots</button>
+        <button class="seg-btn" type="button" data-style="blank">Blank</button>
+      </div>
+    </div>
+    <div class="pop-section">
+      <div class="pop-label"><span>Paper Theme</span></div>
+      <div class="seg-grid cols-3" id="paperThemeBtns">
+        <button class="seg-btn" type="button" data-theme="white">White</button>
+        <button class="seg-btn" type="button" data-theme="cream">Cream</button>
+        <button class="seg-btn" type="button" data-theme="dark">Dark</button>
+      </div>
+    </div>
+    <div class="menu-divider"></div>
+    <button class="menu-item" id="exportPngBtn" type="button">
+      <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Export Page as PNG
+    </button>
+    <button class="menu-item" id="printPdfBtn" type="button">
+      <svg viewBox="0 0 24 24"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Print / Save as PDF
+    </button>
+    <button class="menu-item" id="moreFocusBtn" type="button">
+      <svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="m1 1 22 22"/></svg>
+      Hide All Tools (Focus Mode)
+    </button>
+    <div class="menu-divider"></div>
+    <button class="menu-item" id="deletePageBtn" type="button">
+      <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+      Delete This Page
+    </button>
+    <button class="menu-item danger" id="clearPageBtn" type="button">
+      <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+      Clear Page Ink
+    </button>
+  </div>
+
+  <!-- All Notes Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="drawer" aria-label="All notebooks">
+    <div class="drawer-head">
+      <span class="drawer-brand">All Notes</span>
+      <button class="icon-btn" id="closeDrawerBtn" type="button" aria-label="Close drawer">
+        <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <button class="new-note-btn" id="newNoteBtn" type="button">+ New Notebook</button>
+    <div class="notes-list" id="notesList"></div>
+  </aside>
+
+  <!-- Custom Confirm Modal -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-card">
+      <div class="modal-title" id="modalTitle">Confirm</div>
+      <div class="modal-msg" id="modalMsg">Are you sure?</div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="modalCancelBtn" type="button">Cancel</button>
+        <button class="btn-danger" id="modalConfirmBtn" type="button">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <div id="printArea"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      if (window.__inknoteInitialized) return;
+      window.__inknoteInitialized = true;
+
+      const STORAGE_KEY = 'inknote_oneui_v1';
+      const PAGE_W = 800;
+      const PAGE_H = 1120;
+      const MAX_UNDO = 40;
+
+      const PAPER_THEMES = {
+        white: { bg: '#ffffff', line: '#d4e0ee', margin: '#f1b5b5', grid: '#dce5f0', dot: '#c3cede', head: '#bfcddd' },
+        cream: { bg: '#fdf8ec', line: '#e3d8c2', margin: '#e8b3a8', grid: '#e6dcc6', dot: '#ccc0a6', head: '#d9ccb2' },
+        dark:  { bg: '#181b22', line: '#2d3342', margin: '#5e383d', grid: '#262c38', dot: '#3f4759', head: '#343b4c' }
+      };
+
+      const PEN_LIGHT = ['#1a3a8a', '#1b1e26', '#c62828', '#1b6b38', '#6a35b5', '#c76b14'];
+      const PEN_DARK  = ['#eef2f9', '#82b1ff', '#ff8a80', '#69f0ae', '#ffd166', '#d1a3ff'];
+      const HL_COLORS = ['#ffeb3b', '#69f0ae', '#40c4ff', '#ff80ab', '#ffcc80'];
+
+      const TOOL_DEFAULTS = {
+        pen:         { size: 3.0, min: 1.0, max: 14.0 },
+        fountain:    { size: 4.5, min: 1.5, max: 18.0 },
+        pencil:      { size: 3.2, min: 1.0, max: 12.0 },
+        highlighter: { size: 18.0, min: 8.0, max: 36.0 },
+        eraser:      { size: 22.0, min: 6.0, max: 50.0 }
+      };
+
+      // DOM elements
+      const $ = id => document.getElementById(id);
+      const appShell = $('appShell');
+      const workspace = $('workspace');
+      const pageSheet = $('pageSheet');
+      const paperCanvas = $('paperCanvas');
+      const imageCanvas = $('imageCanvas');
+      const inkCanvas = $('inkCanvas');
+      const liveCanvas = $('liveCanvas');
+      const paperCtx = paperCanvas.getContext('2d');
+      const imageCtx = imageCanvas.getContext('2d');
+      const inkCtx = inkCanvas.getContext('2d');
+      const liveCtx = liveCanvas.getContext('2d');
+
+      const emptyHint = $('emptyHint');
+      const noteTitleInput = $('noteTitle');
+      const saveDot = $('saveDot');
+      const undoBtn = $('undoBtn');
+      const redoBtn = $('redoBtn');
+      const focusModeBtn = $('focusModeBtn');
+      const focusRestoreBtn = $('focusRestoreBtn');
+      const moreFocusBtn = $('moreFocusBtn');
+      const pageIndicator = $('pageIndicator');
+      const prevPageBtn = $('prevPageBtn');
+      const nextPageBtn = $('nextPageBtn');
+      const addPageBtn = $('addPageBtn');
+      const zoomOutBtn = $('zoomOutBtn');
+      const zoomInBtn = $('zoomInBtn');
+      const zoomLabel = $('zoomLabel');
+
+      const toolBtns = Array.from(document.querySelectorAll('.tool-btn'));
+      const colorBtn = $('colorBtn');
+      const sizeBtn = $('sizeBtn');
+      const colorDotMain = $('colorDotMain');
+      const sizeDotPreview = $('sizeDotPreview');
+      const brushPopover = $('brushPopover');
+      const brushPreviewPath = $('brushPreviewPath');
+      const sizeSlider = $('sizeSlider');
+      const sizeValueLabel = $('sizeValueLabel');
+      const colorSection = $('colorSection');
+      const swatchRow = $('swatchRow');
+
+      const imgMenuBtn = $('imgMenuBtn');
+      const imagePopover = $('imagePopover');
+      const openAdjustBtn = $('openAdjustBtn');
+      const openAdjustLabel = $('openAdjustLabel');
+      const galleryFileInput = $('galleryFileInput');
+      const cameraFileInput = $('cameraFileInput');
+      const adjustChip = $('adjustChip');
+      const adjustBanner = $('adjustBanner');
+      const imageAdjustBar = $('imageAdjustBar');
+      const imgOpacitySlider = $('imgOpacitySlider');
+      const imgOpacityVal = $('imgOpacityVal');
+      const imgRot90Btn = $('imgRot90Btn');
+      const imgResetRotBtn = $('imgResetRotBtn');
+      const imgBackBtn = $('imgBackBtn');
+      const imgFrontBtn = $('imgFrontBtn');
+      const imgDeleteBtn = $('imgDeleteBtn');
+      const imgDoneBtn = $('imgDoneBtn');
+
+      const lassoBar = $('lassoBar');
+      const lassoColorBtn = $('lassoColorBtn');
+      const lassoDupBtn = $('lassoDupBtn');
+      const lassoDelBtn = $('lassoDelBtn');
+      const lassoDoneBtn = $('lassoDoneBtn');
+      const lassoSwatchRow = $('lassoSwatchRow');
+
+      const moreBtn = $('moreBtn');
+      const morePopover = $('morePopover');
+      const menuBtn = $('menuBtn');
+      const closeDrawerBtn = $('closeDrawerBtn');
+      const drawer = $('drawer');
+      const drawerBackdrop = $('drawerBackdrop');
+      const newNoteBtn = $('newNoteBtn');
+      const notesList = $('notesList');
+
+      const modalBackdrop = $('modalBackdrop');
+      const modalTitle = $('modalTitle');
+      const modalMsg = $('modalMsg');
+      const modalCancelBtn = $('modalCancelBtn');
+      const modalConfirmBtn = $('modalConfirmBtn');
+      const toastEl = $('toast');
+      const printArea = $('printArea');
+
+      // State
+      let state = loadState();
+      let activePageIdx = 0;
+      let zoomLevel = 1.0;
+      let focusMode = false;
+
+      let activeTool = 'pen';
+      let penColor = '#1a3a8a';
+      let highlightColor = '#ffeb3b';
+      const toolSizes = {
+        pen: 3.0,
+        fountain: 4.5,
+        pencil: 3.2,
+        highlighter: 18.0,
+        eraser: 22.0
+      };
+
+      const historyMap = new Map();
+      const imageCache = new Map();
+
+      let imageAdjustMode = false;
+      let selectedImageId = null;
+      let imgDrag = null;
+
+      let lassoLoop = [];
+      let selectedStrokes = [];
+      let lassoBounds = null;
+      let lassoDrag = null;
+
+      let activePointerId = null;
+      let currentStroke = null;
+      let lastTime = 0;
+      let lastWidth = 3;
+      let lastErasePt = null;
+      let rafPending = false;
+      let saveTimer = null;
+      let toastTimer = null;
+      let lastCanvasWidth = 0;
+      let modalCallback = null;
+
+      // ---------- Data & Storage ----------
+      function createNote(title = 'My Notes', style = 'ruled', theme = 'cream') {
+        return {
+          id: 'n_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+          title,
+          updatedAt: Date.now(),
+          paperStyle: style,
+          paperTheme: theme,
+          pages: [{ strokes: [], images: [] }]
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.notes) && parsed.notes.length > 0) {
+              parsed.notes.forEach(n => {
+                if (!Array.isArray(n.pages) || !n.pages.length) n.pages = [{ strokes: [], images: [] }];
+                n.pages.forEach(p => {
+                  if (!Array.isArray(p.strokes)) p.strokes = [];
+                  if (!Array.isArray(p.images)) p.images = [];
+                });
+              });
+              return parsed;
+            }
+          }
+        } catch (err) {
+          console.warn('Storage load error:', err);
+        }
+        const first = createNote('My First Notebook', 'ruled', 'cream');
+        return { activeNoteId: first.id, notes: [first] };
+      }
+
+      function scheduleSave() {
+        saveDot.classList.add('saving');
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(() => {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          } catch (err) {
+            showToast('Storage full — export old notes as PNG/PDF');
+          }
+          saveDot.classList.remove('saving');
+        }, 250);
+      }
+
+      function getNote() {
+        let note = state.notes.find(n => n.id === state.activeNoteId);
+        if (!note) {
+          note = state.notes[0];
+          state.activeNoteId = note.id;
+        }
+        return note;
+      }
+
+      function getPage() {
+        const note = getNote();
+        if (activePageIdx >= note.pages.length) activePageIdx = note.pages.length - 1;
+        if (activePageIdx < 0) activePageIdx = 0;
+        const page = note.pages[activePageIdx];
+        if (!Array.isArray(page.strokes)) page.strokes = [];
+        if (!Array.isArray(page.images)) page.images = [];
+        return page;
+      }
+
+      function getHistory() {
+        const key = getNote().id + ':' + activePageIdx;
+        if (!historyMap.has(key)) historyMap.set(key, { undo: [], redo: [] });
+        return historyMap.get(key);
+      }
+
+      function makeSnapshot(page) {
+        return {
+          strokes: page.strokes.slice(),
+          images: page.images.map(im => ({ ...im }))
+        };
+      }
+
+      function pushUndoSnapshot() {
+        const h = getHistory();
+        h.undo.push(makeSnapshot(getPage()));
+        if (h.undo.length > MAX_UNDO) h.undo.shift();
+        h.redo = [];
+        updateUndoButtons();
+      }
+
+      function restoreSnapshot(snap) {
+        const page = getPage();
+        page.strokes = snap.strokes.slice();
+        page.images = (snap.images || []).map(im => ({ ...im }));
+        if (selectedImageId && !page.images.some(im => im.id === selectedImageId)) {
+          selectedImageId = page.images.length ? page.images[page.images.length - 1].id : null;
+        }
+        if (page.images.length === 0) imageAdjustMode = false;
+        clearLassoSelection();
+        redrawImages();
+        redrawInk();
+        renderLiveOverlay();
+        updateImageUI();
+      }
+
+      function updateUndoButtons() {
+        const h = getHistory();
+        undoBtn.disabled = h.undo.length === 0;
+        redoBtn.disabled = h.redo.length === 0;
+      }
+
+      // ---------- UI Helpers ----------
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2300);
+      }
+
+      function openConfirm(title, msg, confirmLabel, onConfirm) {
+        modalTitle.textContent = title;
+        modalMsg.textContent = msg;
+        modalConfirmBtn.textContent = confirmLabel;
+        modalCallback = onConfirm;
+        modalBackdrop.classList.add('open');
+      }
+
+      function closeConfirm() {
+        modalBackdrop.classList.remove('open');
+        modalCallback = null;
+      }
+
+      function closePopovers() {
+        brushPopover.classList.remove('open');
+        imagePopover.classList.remove('open');
+        morePopover.classList.remove('open');
+        colorBtn.classList.remove('active');
+        sizeBtn.classList.remove('active');
+      }
+
+      function setFocusMode(enabled) {
+        focusMode = Boolean(enabled);
+        if (focusMode) {
+          closePopovers();
+          closeDrawer();
+          if (imageAdjustMode) {
+            imageAdjustMode = false;
+            updateImageUI();
+          }
+          clearLassoSelection();
+        }
+        appShell.classList.toggle('focus-mode', focusMode);
+        focusModeBtn.classList.toggle('active', focusMode);
+        requestAnimationFrame(() => resizeCanvases(false));
+        if (focusMode) showToast('Focus mode on — tap "Tools" to restore');
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, ch => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+      }
+
+      function getCurrentColor() {
+        return activeTool === 'highlighter' ? highlightColor : penColor;
+      }
+
+      function setCurrentColor(c) {
+        if (activeTool === 'highlighter') highlightColor = c;
+        else penColor = c;
+        updateToolUI();
+      }
+
+      function updateEmptyHint() {
+        const p = getPage();
+        emptyHint.classList.toggle('hidden', p.strokes.length > 0 || p.images.length > 0);
+      }
+
+      function updatePageBar() {
+        const note = getNote();
+        pageIndicator.textContent = `${activePageIdx + 1} / ${note.pages.length}`;
+        prevPageBtn.disabled = activePageIdx <= 0;
+        nextPageBtn.disabled = activePageIdx >= note.pages.length - 1;
+        zoomLabel.textContent = `${Math.round(zoomLevel * 100)}%`;
+        zoomOutBtn.disabled = zoomLevel <= 0.8;
+        zoomInBtn.disabled = zoomLevel >= 2.2;
+      }
+
+      function updatePaperButtons() {
+        const note = getNote();
+        document.querySelectorAll('#paperStyleBtns .seg-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.style === note.paperStyle);
+        });
+        document.querySelectorAll('#paperThemeBtns .seg-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.theme === note.paperTheme);
+        });
+      }
+
+      function buildSwatches() {
+        swatchRow.innerHTML = '';
+        const palette = activeTool === 'highlighter'
+          ? HL_COLORS
+          : (getNote().paperTheme === 'dark' ? PEN_DARK : PEN_LIGHT);
+        const curr = getCurrentColor().toLowerCase();
+
+        palette.forEach(hex => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'swatch-btn' + (curr === hex.toLowerCase() ? ' selected' : '');
+          btn.style.background = hex;
+          btn.setAttribute('aria-label', 'Color ' + hex);
+          btn.addEventListener('click', () => {
+            setCurrentColor(hex);
+            buildSwatches();
+          });
+          swatchRow.appendChild(btn);
+        });
+
+        const wrap = document.createElement('label');
+        wrap.className = 'custom-color-wrap';
+        wrap.title = 'Custom color';
+        const picker = document.createElement('input');
+        picker.type = 'color';
+        picker.value = getCurrentColor();
+        picker.addEventListener('input', e => {
+          setCurrentColor(e.target.value);
+          swatchRow.querySelectorAll('.swatch-btn').forEach(el => el.classList.remove('selected'));
+        });
+        wrap.appendChild(picker);
+        swatchRow.appendChild(wrap);
+      }
+
+      function updateToolUI() {
+        toolBtns.forEach(btn => {
+          btn.classList.toggle('active', !imageAdjustMode && btn.dataset.tool === activeTool);
+        });
+
+        const panMode = !imageAdjustMode && activeTool === 'pan';
+        liveCanvas.style.pointerEvents = panMode ? 'none' : 'auto';
+        liveCanvas.style.touchAction = panMode ? 'auto' : 'none';
+        workspace.style.cursor = panMode ? 'grab' : (activeTool === 'eraser' ? 'cell' : 'crosshair');
+
+        const isDraw = activeTool !== 'pan' && activeTool !== 'lasso';
+        const isEraser = activeTool === 'eraser';
+        const sz = isDraw ? toolSizes[activeTool] : toolSizes.pen;
+
+        colorBtn.style.opacity = (!isDraw || isEraser) ? '0.35' : '1';
+        sizeBtn.style.opacity = !isDraw ? '0.35' : '1';
+        colorDotMain.style.background = isEraser ? '#e5e7eb' : getCurrentColor();
+
+        const previewPx = Math.max(5, Math.min(22, sz * 0.75 + 3));
+        sizeDotPreview.style.width = previewPx + 'px';
+        sizeDotPreview.style.height = previewPx + 'px';
+        sizeDotPreview.style.background = isEraser ? '#9ca3af' : getCurrentColor();
+
+        if (isDraw) {
+          const def = TOOL_DEFAULTS[activeTool];
+          sizeSlider.min = def.min;
+          sizeSlider.max = def.max;
+          sizeSlider.value = sz;
+          sizeValueLabel.textContent = `${Math.round(sz * 10) / 10} px`;
+          colorSection.style.display = isEraser ? 'none' : 'block';
+          brushPreviewPath.setAttribute('stroke', isEraser ? '#94a3b8' : getCurrentColor());
+          brushPreviewPath.setAttribute('stroke-width', Math.min(28, sz));
+          brushPreviewPath.setAttribute('stroke-opacity', activeTool === 'highlighter' ? '0.38' : (activeTool === 'pencil' ? '0.68' : '1'));
+          brushPreviewPath.setAttribute('stroke-linecap', activeTool === 'highlighter' ? 'square' : 'round');
+        }
+        buildSwatches();
+      }
+
+      // ---------- Multi-Layer Canvas Rendering ----------
+      function clearCtx(ctx, canvas) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+      }
+
+      function resizeCanvases(force = false) {
+        const baseW = Math.min(800, Math.max(260, workspace.clientWidth - 24));
+        const targetW = Math.round(baseW * zoomLevel);
+        pageSheet.style.width = targetW + 'px';
+        pageSheet.style.maxWidth = 'none';
+
+        const rect = pageSheet.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        const backingW = Math.min(2000, Math.round(rect.width * dpr));
+        const backingH = Math.round(backingW * (PAGE_H / PAGE_W));
+
+        if (!force && Math.abs(backingW - lastCanvasWidth) < 4) return;
+        lastCanvasWidth = backingW;
+
+        [paperCanvas, imageCanvas, inkCanvas, liveCanvas].forEach(c => {
+          c.width = backingW;
+          c.height = backingH;
+        });
+
+        const sx = backingW / PAGE_W;
+        const sy = backingH / PAGE_H;
+        paperCtx.setTransform(sx, 0, 0, sy, 0, 0);
+        imageCtx.setTransform(sx, 0, 0, sy, 0, 0);
+        inkCtx.setTransform(sx, 0, 0, sy, 0, 0);
+        liveCtx.setTransform(sx, 0, 0, sy, 0, 0);
+
+        redrawPaper();
+        redrawImages();
+        redrawInk();
+        renderLiveOverlay();
+        if (lassoBounds && selectedStrokes.length > 0) positionLassoBar();
+      }
+
+      function drawPaper(ctx, style, themeKey) {
+        const theme = PAPER_THEMES[themeKey] || PAPER_THEMES.white;
+        ctx.save();
+        ctx.fillStyle = theme.bg;
+        ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+
+        if (style === 'ruled') {
+          ctx.strokeStyle = theme.head;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(0, 74); ctx.lineTo(PAGE_W, 74);
+          ctx.moveTo(0, 79); ctx.lineTo(PAGE_W, 79);
+          ctx.stroke();
+
+          ctx.strokeStyle = theme.line;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          for (let y = 114; y <= PAGE_H - 32; y += 36) {
+            ctx.moveTo(0, y); ctx.lineTo(PAGE_W, y);
+          }
+          ctx.stroke();
+
+          ctx.strokeStyle = theme.margin;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(86, 0); ctx.lineTo(86, PAGE_H);
+          ctx.stroke();
+        } else if (style === 'grid') {
+          const step = 28;
+          ctx.strokeStyle = theme.grid;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          for (let x = step; x < PAGE_W; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, PAGE_H); }
+          for (let y = step; y < PAGE_H; y += step) { ctx.moveTo(0, y); ctx.lineTo(PAGE_W, y); }
+          ctx.stroke();
+        } else if (style === 'dot') {
+          const step = 28;
+          ctx.fillStyle = theme.dot;
+          for (let y = step; y < PAGE_H; y += step) {
+            for (let x = step; x < PAGE_W; x += step) {
+              ctx.beginPath();
+              ctx.arc(x, y, 1.55, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawStroke(ctx, s) {
+        if (!s || !s.p || s.p.length === 0) return;
+        const pts = s.p;
+        ctx.save();
+        if (s.t === 'eraser') {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#000';
+          ctx.fillStyle = '#000';
+        } else {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = s.t === 'highlighter' ? 0.30 : (s.t === 'pencil' ? 0.68 : 1);
+          ctx.strokeStyle = s.c;
+          ctx.fillStyle = s.c;
+        }
+        ctx.lineCap = s.t === 'highlighter' ? 'square' : 'round';
+        ctx.lineJoin = 'round';
+
+        if (pts.length === 1) {
+          const r = (s.t === 'fountain' ? pts[0][2] : s.w) * 0.5;
+          if (s.t === 'highlighter') {
+            ctx.fillRect(pts[0][0] - r, pts[0][1] - r, r * 2, r * 2);
+          } else {
+            ctx.beginPath();
+            ctx.arc(pts[0][0], pts[0][1], Math.max(0.5, r), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+          return;
+        }
+
+        if (s.t === 'fountain') {
+          let px = pts[0][0], py = pts[0][1], pw = pts[0][2];
+          for (let i = 1; i < pts.length; i++) {
+            const x = pts[i][0], y = pts[i][1], w = pts[i][2];
+            ctx.lineWidth = Math.max(0.6, (pw + w) * 0.5);
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            if (i < pts.length - 1) {
+              const mx = (x + pts[i + 1][0]) * 0.5;
+              const my = (y + pts[i + 1][1]) * 0.5;
+              ctx.quadraticCurveTo(x, y, mx, my);
+              px = mx; py = my;
+            } else {
+              ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            pw = w;
+          }
+        } else {
+          ctx.lineWidth = s.w;
+          ctx.beginPath();
+          ctx.moveTo(pts[0][0], pts[0][1]);
+          for (let i = 1; i < pts.length - 1; i++) {
+            const mx = (pts[i][0] + pts[i + 1][0]) * 0.5;
+            const my = (pts[i][1] + pts[i + 1][1]) * 0.5;
+            ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+          }
+          const last = pts[pts.length - 1];
+          ctx.lineTo(last[0], last[1]);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function getCachedImage(src) {
+        if (imageCache.has(src)) return imageCache.get(src);
+        const img = new Image();
+        img.onload = () => redrawImages();
+        img.src = src;
+        imageCache.set(src, img);
+        return img;
+      }
+
+      function drawImagesOnCtx(ctx, images) {
+        if (!images || !images.length) return;
+        for (const im of images) {
+          const el = getCachedImage(im.src);
+          if (!el.complete || el.naturalWidth === 0) continue;
+          ctx.save();
+          ctx.globalAlpha = typeof im.opacity === 'number' ? im.opacity : 1;
+          ctx.translate(im.x, im.y);
+          if (im.rot) ctx.rotate((im.rot * Math.PI) / 180);
+          ctx.drawImage(el, -im.w * 0.5, -im.h * 0.5, im.w, im.h);
+          ctx.restore();
+        }
+      }
+
+      function redrawPaper() {
+        clearCtx(paperCtx, paperCanvas);
+        drawPaper(paperCtx, getNote().paperStyle, getNote().paperTheme);
+      }
+
+      function redrawImages() {
+        clearCtx(imageCtx, imageCanvas);
+        drawImagesOnCtx(imageCtx, getPage().images);
+        updateEmptyHint();
+      }
+
+      function redrawInk() {
+        clearCtx(inkCtx, inkCanvas);
+        for (const s of getPage().strokes) drawStroke(inkCtx, s);
+        updateEmptyHint();
+      }
+
+      function getSelectedImage() {
+        return getPage().images.find(im => im.id === selectedImageId) || null;
+      }
+
+      // Render image adjust handles OR lasso marquee on #liveCanvas
+      function renderLiveOverlay() {
+        clearCtx(liveCtx, liveCanvas);
+
+        if (imageAdjustMode) {
+          const sel = getSelectedImage();
+          if (!sel) return;
+          liveCtx.save();
+          liveCtx.translate(sel.x, sel.y);
+          liveCtx.rotate(((sel.rot || 0) * Math.PI) / 180);
+          const hw = sel.w * 0.5;
+          const hh = sel.h * 0.5;
+
+          liveCtx.strokeStyle = '#0068ff';
+          liveCtx.lineWidth = 2.4;
+          liveCtx.strokeRect(-hw, -hh, sel.w, sel.h);
+
+          // Rotate stem & handle
+          liveCtx.beginPath();
+          liveCtx.moveTo(0, -hh);
+          liveCtx.lineTo(0, -hh - 32);
+          liveCtx.stroke();
+          liveCtx.fillStyle = '#0068ff';
+          liveCtx.strokeStyle = '#fff';
+          liveCtx.lineWidth = 2.5;
+          liveCtx.beginPath();
+          liveCtx.arc(0, -hh - 36, 10, 0, Math.PI * 2);
+          liveCtx.fill();
+          liveCtx.stroke();
+
+          // 4 proportional corner handles
+          const corners = [[-hw, -hh], [hw, -hh], [-hw, hh], [hw, hh]];
+          liveCtx.fillStyle = '#fff';
+          liveCtx.strokeStyle = '#0068ff';
+          liveCtx.lineWidth = 2.5;
+          for (const [cx, cy] of corners) {
+            liveCtx.beginPath();
+            liveCtx.arc(cx, cy, 9, 0, Math.PI * 2);
+            liveCtx.fill();
+            liveCtx.stroke();
+          }
+          liveCtx.restore();
+          return;
+        }
+
+        if (lassoLoop.length > 1) {
+          liveCtx.save();
+          liveCtx.strokeStyle = '#0068ff';
+          liveCtx.fillStyle = 'rgba(0, 104, 255, 0.08)';
+          liveCtx.lineWidth = 2;
+          liveCtx.setLineDash([7, 5]);
+          liveCtx.beginPath();
+          liveCtx.moveTo(lassoLoop[0][0], lassoLoop[0][1]);
+          for (let i = 1; i < lassoLoop.length; i++) liveCtx.lineTo(lassoLoop[i][0], lassoLoop[i][1]);
+          liveCtx.closePath();
+          liveCtx.fill();
+          liveCtx.stroke();
+          liveCtx.restore();
+          return;
+        }
+
+        if (lassoBounds && selectedStrokes.length > 0) {
+          const b = lassoBounds;
+          liveCtx.save();
+          liveCtx.strokeStyle = '#0068ff';
+          liveCtx.fillStyle = 'rgba(0, 104, 255, 0.04)';
+          liveCtx.lineWidth = 2;
+          liveCtx.setLineDash([7, 5]);
+          liveCtx.fillRect(b.x, b.y, b.w, b.h);
+          liveCtx.strokeRect(b.x, b.y, b.w, b.h);
+          liveCtx.setLineDash([]);
+          liveCtx.fillStyle = '#fff';
+          liveCtx.strokeStyle = '#0068ff';
+          liveCtx.lineWidth = 2.5;
+          liveCtx.beginPath();
+          liveCtx.arc(b.x + b.w, b.y + b.h, 10, 0, Math.PI * 2);
+          liveCtx.fill();
+          liveCtx.stroke();
+          liveCtx.restore();
+        }
+      }
+
+      function renderEraserCursor(x, y, r) {
+        clearCtx(liveCtx, liveCanvas);
+        liveCtx.save();
+        liveCtx.strokeStyle = 'rgba(100, 116, 139, 0.8)';
+        liveCtx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+        liveCtx.lineWidth = 1.6;
+        liveCtx.beginPath();
+        liveCtx.arc(x, y, r, 0, Math.PI * 2);
+        liveCtx.fill();
+        liveCtx.stroke();
+        liveCtx.restore();
+      }
+
+      // ---------- Image Insert & Adjust Logic ----------
+      function updateImageUI() {
+        const imgs = getPage().images;
+        const count = imgs.length;
+        openAdjustLabel.textContent = `Adjust Images (${count})`;
+        openAdjustBtn.disabled = count === 0;
+        adjustChip.textContent = `Adjust Img (${count})`;
+        adjustChip.classList.toggle('show', count > 0 && !imageAdjustMode);
+        adjustBanner.classList.toggle('show', imageAdjustMode);
+        imageAdjustBar.classList.toggle('open', imageAdjustMode);
+        workspace.classList.toggle('adjusting', imageAdjustMode);
+
+        const sel = imageAdjustMode ? getSelectedImage() : null;
+        if (sel) {
+          const op = typeof sel.opacity === 'number' ? sel.opacity : 1;
+          imgOpacitySlider.value = op;
+          imgOpacityVal.textContent = `${Math.round(op * 100)}%`;
+          imgOpacitySlider.disabled = false;
+          const idx = imgs.indexOf(sel);
+          imgBackBtn.disabled = idx <= 0;
+          imgFrontBtn.disabled = idx >= imgs.length - 1;
+          [imgRot90Btn, imgResetRotBtn, imgDeleteBtn].forEach(b => b.disabled = false);
+        } else {
+          imgOpacitySlider.disabled = true;
+          [imgRot90Btn, imgResetRotBtn, imgBackBtn, imgFrontBtn, imgDeleteBtn].forEach(b => b.disabled = true);
+        }
+
+        renderLiveOverlay();
+        updateToolUI();
+      }
+
+      function enterImageAdjustMode(imgId = null) {
+        const imgs = getPage().images;
+        if (!imgs.length) return showToast('No images on this page yet');
+        clearLassoSelection();
+        closePopovers();
+        imageAdjustMode = true;
+        selectedImageId = (imgId && imgs.some(i => i.id === imgId)) ? imgId : imgs[imgs.length - 1].id;
+        updateImageUI();
+      }
+
+      function exitImageAdjustMode() {
+        imageAdjustMode = false;
+        imgDrag = null;
+        updateImageUI();
+        showToast('Ready to write on top of your image');
+      }
+
+      function toLocalImgCoords(im, px, py) {
+        const dx = px - im.x;
+        const dy = py - im.y;
+        const rad = -((im.rot || 0) * Math.PI) / 180;
+        return {
+          lx: dx * Math.cos(rad) - dy * Math.sin(rad),
+          ly: dx * Math.sin(rad) + dy * Math.cos(rad)
+        };
+      }
+
+      function hitTestImageHandle(im, px, py) {
+        if (!im) return null;
+        const { lx, ly } = toLocalImgCoords(im, px, py);
+        const hw = im.w * 0.5;
+        const hh = im.h * 0.5;
+        if (Math.hypot(lx - 0, ly - (-hh - 36)) <= 24) return 'rot';
+        const corners = [
+          ['nw', -hw, -hh],
+          ['ne', hw, -hh],
+          ['sw', -hw, hh],
+          ['se', hw, hh]
+        ];
+        for (const [name, cx, cy] of corners) {
+          if (Math.hypot(lx - cx, ly - cy) <= 24) return name;
+        }
+        return null;
+      }
+
+      function hitTestImageBody(px, py) {
+        const imgs = getPage().images;
+        for (let i = imgs.length - 1; i >= 0; i--) {
+          const im = imgs[i];
+          const { lx, ly } = toLocalImgCoords(im, px, py);
+          if (Math.abs(lx) <= im.w * 0.5 && Math.abs(ly) <= im.h * 0.5) return im;
+        }
+        return null;
+      }
+
+      function compressAndInsertFile(file) {
+        if (!file || !file.type || !file.type.startsWith('image/')) {
+          return showToast('Please select a valid image file');
+        }
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const raw = new Image();
+          raw.onload = () => {
+            try {
+              const maxDim = 960;
+              let tw = raw.naturalWidth || 400;
+              let th = raw.naturalHeight || 400;
+              if (Math.max(tw, th) > maxDim) {
+                const s = maxDim / Math.max(tw, th);
+                tw = Math.round(tw * s);
+                th = Math.round(th * s);
+              }
+              const off = document.createElement('canvas');
+              off.width = tw;
+              off.height = th;
+              off.getContext('2d').drawImage(raw, 0, 0, tw, th);
+
+              const dataUrl = file.type === 'image/png'
+                ? (() => {
+                    const p = off.toDataURL('image/png');
+                    return p.length < 480000 ? p : off.toDataURL('image/jpeg', 0.8);
+                  })()
+                : off.toDataURL('image/jpeg', 0.8);
+
+              const fit = Math.min((PAGE_W * 0.72) / tw, (PAGE_H * 0.58) / th, 1.5);
+              const newImg = {
+                id: 'img_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+                src: dataUrl,
+                x: PAGE_W * 0.5,
+                y: PAGE_H * 0.48,
+                w: Math.max(60, Math.round(tw * fit)),
+                h: Math.max(60, Math.round(th * fit)),
+                rot: 0,
+                opacity: 1
+              };
+
+              pushUndoSnapshot();
+              getPage().images.push(newImg);
+              getNote().updatedAt = Date.now();
+              getCachedImage(dataUrl);
+              redrawImages();
+              enterImageAdjustMode(newImg.id);
+              scheduleSave();
+              showToast('Image added — adjust & tap Done to write');
+            } catch (err) {
+              showToast('Could not process image');
+            }
+          };
+          raw.onerror = () => showToast('Could not read image');
+          raw.src = ev.target.result;
+        };
+        reader.onerror = () => showToast('Failed to load image file');
+        reader.readAsDataURL(file);
+      }
+
+      async function pasteImageFromClipboard() {
+        closePopovers();
+        if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
+          return showToast('Press Ctrl+V to paste an image');
+        }
+        try {
+          const items = await navigator.clipboard.read();
+          for (const item of items) {
+            const type = item.types.find(t => t.startsWith('image/'));
+            if (type) {
+              compressAndInsertFile(await item.getType(type));
+              return;
+            }
+          }
+          showToast('No image found in clipboard');
+        } catch (err) {
+          showToast('Clipboard blocked — use Ctrl+V or Gallery');
+        }
+      }
+
+      // ---------- Lasso Logic ----------
+      function clearLassoSelection() {
+        lassoLoop = [];
+        selectedStrokes = [];
+        lassoBounds = null;
+        lassoDrag = null;
+        lassoBar.classList.remove('open');
+        lassoSwatchRow.classList.remove('open');
+        renderLiveOverlay();
+      }
+
+      function pointInPolygon(pt, poly) {
+        let inside = false;
+        for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+          const xi = poly[i][0], yi = poly[i][1];
+          const xj = poly[j][0], yj = poly[j][1];
+          const intersect = ((yi > pt[1]) !== (yj > pt[1])) &&
+            (pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi + 1e-9) + xi);
+          if (intersect) inside = !inside;
+        }
+        return inside;
+      }
+
+      function computeBounds(indices) {
+        const strokes = getPage().strokes;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        indices.forEach(idx => {
+          const s = strokes[idx];
+          if (!s || !s.p) return;
+          const pad = Math.max(2, (s.w || 3) * 0.6);
+          for (const p of s.p) {
+            if (p[0] - pad < minX) minX = p[0] - pad;
+            if (p[1] - pad < minY) minY = p[1] - pad;
+            if (p[0] + pad > maxX) maxX = p[0] + pad;
+            if (p[1] + pad > maxY) maxY = p[1] + pad;
+          }
+        });
+        if (!isFinite(minX)) return null;
+        return { x: minX - 8, y: minY - 8, w: Math.max(24, maxX - minX + 16), h: Math.max(24, maxY - minY + 16) };
+      }
+
+      function positionLassoBar() {
+        if (!lassoBounds || !selectedStrokes.length) return lassoBar.classList.remove('open');
+        lassoBar.classList.add('open');
+        const rect = pageSheet.getBoundingClientRect();
+        const sx = rect.width / PAGE_W;
+        const sy = rect.height / PAGE_H;
+        const barW = lassoBar.offsetWidth || 270;
+        const barH = lassoBar.offsetHeight || 46;
+        let left = rect.left + (lassoBounds.x + lassoBounds.w * 0.5) * sx - barW * 0.5;
+        left = Math.max(8, Math.min(window.innerWidth - barW - 8, left));
+        let top = rect.top + lassoBounds.y * sy - barH - 10;
+        if (top < 64) top = rect.top + (lassoBounds.y + lassoBounds.h) * sy + 12;
+        if (top + barH > window.innerHeight - 74) top = Math.max(64, window.innerHeight - barH - 74);
+        lassoBar.style.left = Math.round(left) + 'px';
+        lassoBar.style.top = Math.round(top) + 'px';
+      }
+
+      function buildLassoSwatches() {
+        lassoSwatchRow.innerHTML = '';
+        const palette = getNote().paperTheme === 'dark' ? PEN_DARK : PEN_LIGHT;
+        palette.forEach(hex => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'lasso-swatch';
+          b.style.background = hex;
+          b.addEventListener('click', () => {
+            if (!selectedStrokes.length) return;
+            pushUndoSnapshot();
+            const strokes = getPage().strokes;
+            selectedStrokes.forEach(i => { if (strokes[i] && strokes[i].t !== 'eraser') strokes[i].c = hex; });
+            redrawInk();
+            getNote().updatedAt = Date.now();
+            scheduleSave();
+            lassoSwatchRow.classList.remove('open');
+            showToast('Recolored selection');
+          });
+          lassoSwatchRow.appendChild(b);
+        });
+      }
+
+      // ---------- Unified Pointer Engine on #liveCanvas ----------
+      function getPoint(e) {
+        const rect = pageSheet.getBoundingClientRect();
+        return {
+          x: Math.round(((e.clientX - rect.left) * (PAGE_W / rect.width)) * 10) / 10,
+          y: Math.round(((e.clientY - rect.top) * (PAGE_H / rect.height)) * 10) / 10
+        };
+      }
+
+      function computeFountainWidth(e, pt, prev, dt) {
+        const base = toolSizes.fountain;
+        let target;
+        if (e.pointerType === 'pen' && e.pressure > 0) {
+          target = base * (0.4 + e.pressure * 1.15);
+        } else {
+          const speed = Math.hypot(pt.x - prev[0], pt.y - prev[1]) / Math.max(dt, 4);
+          target = base * Math.max(0.42, Math.min(1.28, 1.25 - speed * 0.42));
+        }
+        lastWidth = lastWidth * 0.62 + target * 0.38;
+        return Math.round(lastWidth * 10) / 10;
+      }
+
+      function eraseSegment(p1, p2, width) {
+        inkCtx.save();
+        inkCtx.globalCompositeOperation = 'destination-out';
+        inkCtx.strokeStyle = '#000';
+        inkCtx.fillStyle = '#000';
+        inkCtx.lineWidth = width;
+        inkCtx.lineCap = 'round';
+        inkCtx.lineJoin = 'round';
+        inkCtx.beginPath();
+        if (!p1) {
+          inkCtx.arc(p2.x, p2.y, width * 0.5, 0, Math.PI * 2);
+          inkCtx.fill();
+        } else {
+          inkCtx.moveTo(p1[0], p1[1]);
+          inkCtx.lineTo(p2.x, p2.y);
+          inkCtx.stroke();
+        }
+        inkCtx.restore();
+      }
+
+      function scheduleLiveDraw() {
+        if (rafPending) return;
+        rafPending = true;
+        requestAnimationFrame(() => {
+          rafPending = false;
+          if (!currentStroke || currentStroke.t === 'eraser') return;
+          clearCtx(liveCtx, liveCanvas);
+          drawStroke(liveCtx, currentStroke);
+        });
+      }
+
+      liveCanvas.addEventListener('pointerdown', e => {
+        if (activePointerId !== null) return;
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        if (!imageAdjustMode && activeTool === 'pan') return;
+
+        closePopovers();
+        e.preventDefault();
+        activePointerId = e.pointerId;
+        try { liveCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+
+        const pt = getPoint(e);
+
+        // 1. Image Adjust Mode
+        if (imageAdjustMode) {
+          const sel = getSelectedImage();
+          const handle = hitTestImageHandle(sel, pt.x, pt.y);
+          if (handle && sel) {
+            imgDrag = {
+              mode: handle,
+              id: sel.id,
+              orig: { ...sel },
+              startDist: Math.hypot(pt.x - sel.x, pt.y - sel.y) || 1,
+              startAng: Math.atan2(pt.y - sel.y, pt.x - sel.x) * (180 / Math.PI),
+              snap: makeSnapshot(getPage()),
+              changed: false
+            };
+            return;
+          }
+          const hit = hitTestImageBody(pt.x, pt.y);
+          if (hit) {
+            selectedImageId = hit.id;
+            updateImageUI();
+            imgDrag = {
+              mode: 'move',
+              id: hit.id,
+              startX: pt.x,
+              startY: pt.y,
+              orig: { ...hit },
+              snap: makeSnapshot(getPage()),
+              changed: false
+            };
+          } else {
+            selectedImageId = null;
+            updateImageUI();
+          }
+          return;
+        }
+
+        // 2. Lasso Tool
+        if (activeTool === 'lasso') {
+          if (lassoBounds && selectedStrokes.length > 0) {
+            if (Math.hypot(pt.x - (lassoBounds.x + lassoBounds.w), pt.y - (lassoBounds.y + lassoBounds.h)) <= 24) {
+              lassoDrag = {
+                mode: 'resize',
+                origBounds: { ...lassoBounds },
+                origStrokes: selectedStrokes.map(i => ({
+                  idx: i,
+                  w: getPage().strokes[i].w,
+                  p: getPage().strokes[i].p.map(p => p.slice())
+                })),
+                snap: makeSnapshot(getPage()),
+                changed: false
+              };
+              return;
+            }
+            if (pt.x >= lassoBounds.x && pt.x <= lassoBounds.x + lassoBounds.w &&
+                pt.y >= lassoBounds.y && pt.y <= lassoBounds.y + lassoBounds.h) {
+              lassoDrag = {
+                mode: 'move',
+                startPt: pt,
+                origBounds: { ...lassoBounds },
+                origStrokes: selectedStrokes.map(i => ({
+                  idx: i,
+                  p: getPage().strokes[i].p.map(p => p.slice())
+                })),
+                snap: makeSnapshot(getPage()),
+                changed: false
+              };
+              return;
+            }
+            clearLassoSelection();
+          }
+          lassoLoop = [[pt.x, pt.y]];
+          lassoDrag = { mode: 'draw' };
+          renderLiveOverlay();
+          return;
+        }
+
+        // 3. Writing & Eraser Tools
+        const w = toolSizes[activeTool];
+        lastTime = performance.now();
+        lastWidth = w * 0.85;
+        currentStroke = {
+          t: activeTool,
+          c: activeTool === 'eraser' ? '#000' : getCurrentColor(),
+          w,
+          p: [[pt.x, pt.y, Math.round(lastWidth * 10) / 10]]
+        };
+        emptyHint.classList.add('hidden');
+
+        if (activeTool === 'eraser') {
+          eraseSegment(null, pt, w);
+          lastErasePt = [pt.x, pt.y];
+          renderEraserCursor(pt.x, pt.y, w * 0.5);
+        } else {
+          scheduleLiveDraw();
+        }
+      });
+
+      liveCanvas.addEventListener('pointermove', e => {
+        if (activePointerId !== e.pointerId) return;
+        e.preventDefault();
+        const pt = getPoint(e);
+
+        if (imageAdjustMode && imgDrag) {
+          const sel = getSelectedImage();
+          if (!sel || sel.id !== imgDrag.id) return;
+          const orig = imgDrag.orig;
+          imgDrag.changed = true;
+          if (imgDrag.mode === 'move') {
+            sel.x = Math.max(-PAGE_W * 0.2, Math.min(PAGE_W * 1.2, orig.x + (pt.x - imgDrag.startX)));
+            sel.y = Math.max(-PAGE_H * 0.2, Math.min(PAGE_H * 1.2, orig.y + (pt.y - imgDrag.startY)));
+          } else if (imgDrag.mode === 'rot') {
+            const ang = Math.atan2(pt.y - orig.y, pt.x - orig.x) * (180 / Math.PI);
+            let nextRot = orig.rot + (ang - imgDrag.startAng);
+            for (const s of [-180, -90, 0, 90, 180, 270, 360]) {
+              if (Math.abs(nextRot - s) <= 5) { nextRot = s === 360 ? 0 : s; break; }
+            }
+            sel.rot = Math.round(nextRot * 10) / 10;
+          } else {
+            const dist = Math.hypot(pt.x - orig.x, pt.y - orig.y);
+            const scale = Math.max(40 / Math.max(1, Math.min(orig.w, orig.h)), Math.min(1600 / Math.max(1, Math.max(orig.w, orig.h)), dist / imgDrag.startDist));
+            sel.w = Math.round(orig.w * scale);
+            sel.h = Math.round(orig.h * scale);
+          }
+          redrawImages();
+          renderLiveOverlay();
+          return;
+        }
+
+        if (activeTool === 'lasso' && lassoDrag) {
+          if (lassoDrag.mode === 'draw') {
+            const last = lassoLoop[lassoLoop.length - 1];
+            if (!last || Math.hypot(pt.x - last[0], pt.y - last[1]) >= 3) {
+              lassoLoop.push([pt.x, pt.y]);
+              renderLiveOverlay();
+            }
+          } else if (lassoDrag.mode === 'move') {
+            const dx = pt.x - lassoDrag.startPt.x;
+            const dy = pt.y - lassoDrag.startPt.y;
+            lassoDrag.changed = true;
+            const strokes = getPage().strokes;
+            lassoDrag.origStrokes.forEach(os => {
+              if (strokes[os.idx]) strokes[os.idx].p = os.p.map(p => [Math.round((p[0] + dx) * 10) / 10, Math.round((p[1] + dy) * 10) / 10, p[2]]);
+            });
+            lassoBounds = { x: lassoDrag.origBounds.x + dx, y: lassoDrag.origBounds.y + dy, w: lassoDrag.origBounds.w, h: lassoDrag.origBounds.h };
+            redrawInk();
+            renderLiveOverlay();
+            positionLassoBar();
+          } else if (lassoDrag.mode === 'resize') {
+            const ob = lassoDrag.origBounds;
+            const scale = Math.max(0.25, Math.min(4, Math.max(Math.max(24, pt.x - ob.x) / ob.w, Math.max(24, pt.y - ob.y) / ob.h)));
+            lassoDrag.changed = true;
+            const strokes = getPage().strokes;
+            lassoDrag.origStrokes.forEach(os => {
+              const s = strokes[os.idx];
+              if (!s) return;
+              s.w = Math.max(0.8, Math.round(os.w * scale * 10) / 10);
+              s.p = os.p.map(p => [Math.round((ob.x + (p[0] - ob.x) * scale) * 10) / 10, Math.round((ob.y + (p[1] - ob.y) * scale) * 10) / 10, Math.round(p[2] * scale * 10) / 10]);
+            });
+            lassoBounds = { x: ob.x, y: ob.y, w: ob.w * scale, h: ob.h * scale };
+            redrawInk();
+            renderLiveOverlay();
+            positionLassoBar();
+          }
+          return;
+        }
+
+        if (!currentStroke) return;
+        const pts = currentStroke.p;
+        const prev = pts[pts.length - 1];
+        if (Math.hypot(pt.x - prev[0], pt.y - prev[1]) < 1.1) return;
+        const now = performance.now();
+        const dt = now - lastTime;
+        lastTime = now;
+        pts.push([pt.x, pt.y, activeTool === 'fountain' ? computeFountainWidth(e, pt, prev, dt) : currentStroke.w]);
+
+        if (currentStroke.t === 'eraser') {
+          eraseSegment(lastErasePt, pt, currentStroke.w);
+          lastErasePt = [pt.x, pt.y];
+          renderEraserCursor(pt.x, pt.y, currentStroke.w * 0.5);
+        } else {
+          scheduleLiveDraw();
+        }
+      });
+
+      function finishPointer(e) {
+        if (activePointerId === null || (e && e.pointerId !== activePointerId)) return;
+        try { liveCanvas.releasePointerCapture(activePointerId); } catch (_) {}
+        activePointerId = null;
+
+        if (imageAdjustMode && imgDrag) {
+          if (imgDrag.changed) {
+            const h = getHistory();
+            h.undo.push(imgDrag.snap);
+            if (h.undo.length > MAX_UNDO) h.undo.shift();
+            h.redo = [];
+            updateUndoButtons();
+            getNote().updatedAt = Date.now();
+            scheduleSave();
+          }
+          imgDrag = null;
+          return;
+        }
+
+        if (activeTool === 'lasso' && lassoDrag) {
+          const drag = lassoDrag;
+          lassoDrag = null;
+          if (drag.mode === 'draw') {
+            const strokes = getPage().strokes;
+            const hits = [];
+            if (lassoLoop.length >= 3) {
+              for (let i = 0; i < strokes.length; i++) {
+                const s = strokes[i];
+                if (!s || s.t === 'eraser' || !s.p || !s.p.length) continue;
+                let inside = 0, sx = 0, sy = 0;
+                for (const p of s.p) {
+                  sx += p[0]; sy += p[1];
+                  if (pointInPolygon(p, lassoLoop)) inside++;
+                }
+                if (inside / s.p.length >= 0.35 || pointInPolygon([sx / s.p.length, sy / s.p.length], lassoLoop)) hits.push(i);
+              }
+            }
+            lassoLoop = [];
+            if (hits.length) {
+              selectedStrokes = hits;
+              lassoBounds = computeBounds(hits);
+              renderLiveOverlay();
+              buildLassoSwatches();
+              positionLassoBar();
+            } else {
+              clearLassoSelection();
+            }
+          } else if (drag.changed) {
+            const h = getHistory();
+            h.undo.push(drag.snap);
+            if (h.undo.length > MAX_UNDO) h.undo.shift();
+            h.redo = [];
+            updateUndoButtons();
+            getNote().updatedAt = Date.now();
+            scheduleSave();
+          }
+          return;
+        }
+
+        if (!currentStroke) return;
+        const finished = currentStroke;
+        currentStroke = null;
+        lastErasePt = null;
+        clearCtx(liveCtx, liveCanvas);
+        pushUndoSnapshot();
+        getPage().strokes.push(finished);
+        if (finished.t !== 'eraser') drawStroke(inkCtx, finished);
+        getNote().updatedAt = Date.now();
+        updateEmptyHint();
+        scheduleSave();
+      }
+
+      liveCanvas.addEventListener('pointerup', finishPointer);
+      liveCanvas.addEventListener('pointercancel', finishPointer);
+
+      // ---------- Drawer & Export ----------
+      function loadActiveNoteUI() {
+        const note = getNote();
+        if (activePageIdx >= note.pages.length) activePageIdx = note.pages.length - 1;
+        clearLassoSelection();
+        imageAdjustMode = false;
+        selectedImageId = null;
+        noteTitleInput.value = note.title;
+        updatePageBar();
+        updatePaperButtons();
+        updateUndoButtons();
+        redrawPaper();
+        redrawImages();
+        redrawInk();
+        updateImageUI();
+      }
+
+      function renderNotesDrawer() {
+        notesList.innerHTML = '';
+        state.notes.slice().sort((a, b) => b.updatedAt - a.updatedAt).forEach(note => {
+          const card = document.createElement('div');
+          card.className = 'note-card' + (note.id === state.activeNoteId ? ' active' : '');
+          const dateStr = new Date(note.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+          card.innerHTML = `
+            <div class="note-card-info">
+              <div class="note-card-title">${escapeHtml(note.title || 'Untitled Note')}</div>
+              <div class="note-card-meta">${note.pages.length} page${note.pages.length === 1 ? '' : 's'} &middot; ${escapeHtml(note.paperStyle)} &middot; ${escapeHtml(dateStr)}</div>
+            </div>
+            <button class="icon-btn" type="button" aria-label="Delete notebook">
+              <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+            </button>
+          `;
+          card.querySelector('.note-card-info').addEventListener('click', () => {
+            state.activeNoteId = note.id;
+            activePageIdx = 0;
+            loadActiveNoteUI();
+            closeDrawer();
+            scheduleSave();
+          });
+          card.querySelector('button').addEventListener('click', ev => {
+            ev.stopPropagation();
+            openConfirm('Delete Notebook?', `Delete "${note.title || 'Untitled Note'}" and all its pages?`, 'Delete', () => {
+              state.notes = state.notes.filter(n => n.id !== note.id);
+              if (!state.notes.length) {
+                const fresh = createNote('My Notes', 'ruled', 'cream');
+                state.notes.push(fresh);
+                state.activeNoteId = fresh.id;
+              } else if (state.activeNoteId === note.id) {
+                state.activeNoteId = state.notes[0].id;
+              }
+              activePageIdx = 0;
+              loadActiveNoteUI();
+              renderNotesDrawer();
+              scheduleSave();
+              showToast('Notebook deleted');
+            });
+          });
+          notesList.appendChild(card);
+        });
+      }
+
+      function openDrawer() { closePopovers(); renderNotesDrawer(); drawer.classList.add('open'); drawerBackdrop.classList.add('open'); }
+      function closeDrawer() { drawer.classList.remove('open'); drawerBackdrop.classList.remove('open'); }
+
+      async function renderComposite(note, page, scale = 2) {
+        await Promise.all((page.images || []).map(im => {
+          const el = getCachedImage(im.src);
+          return el.complete && el.naturalWidth > 0 ? Promise.resolve() : new Promise(r => { el.onload = r; el.onerror = r; });
+        }));
+        const out = document.createElement('canvas');
+        out.width = PAGE_W * scale;
+        out.height = PAGE_H * scale;
+        const ctx = out.getContext('2d');
+        ctx.scale(scale, scale);
+        drawPaper(ctx, note.paperStyle, note.paperTheme);
+        drawImagesOnCtx(ctx, page.images);
+        const inkLayer = document.createElement('canvas');
+        inkLayer.width = PAGE_W * scale;
+        inkLayer.height = PAGE_H * scale;
+        const iCtx = inkLayer.getContext('2d');
+        iCtx.scale(scale, scale);
+        for (const s of page.strokes) drawStroke(iCtx, s);
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(inkLayer, 0, 0);
+        ctx.restore();
+        return out;
+      }
+
+      async function exportPNG() {
+        showToast('Exporting high-res PNG...');
+        const note = getNote();
+        const out = await renderComposite(note, getPage(), 2);
+        const name = (note.title || 'note').replace(/[^a-z0-9\-_ ]/gi, '').trim().replace(/\s+/g, '_') || 'note';
+        const fileName = `${name}-page-${activePageIdx + 1}.png`;
+        if (out.toBlob) {
+          out.toBlob(blob => {
+            if (!blob) return showToast('Export failed');
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = fileName;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+            showToast(`Saved ${fileName}`);
+          }, 'image/png');
+        } else {
+          const a = document.createElement('a');
+          a.href = out.toDataURL('image/png'); a.download = fileName; a.click();
+          showToast(`Saved ${fileName}`);
+        }
+      }
+
+      async function printPDF() {
+        showToast('Preparing PDF...');
+        const note = getNote();
+        printArea.innerHTML = '';
+        for (const pg of note.pages) {
+          const c = await renderComposite(note, pg, 2);
+          const img = document.createElement('img');
+          await new Promise(r => { img.onload = r; img.onerror = r; img.src = c.toDataURL('image/png'); printArea.appendChild(img); });
+        }
+        setTimeout(() => { try { window.print(); } catch (_) { showToast('Print blocked here'); } }, 120);
+      }
+
+      // ---------- Events ----------
+      toolBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = btn.dataset.tool;
+          if (t !== activeTool) clearLassoSelection();
+          if (imageAdjustMode) { imageAdjustMode = false; updateImageUI(); }
+          if (t === activeTool && t !== 'pan' && t !== 'lasso') {
+            imagePopover.classList.remove('open');
+            morePopover.classList.remove('open');
+            brushPopover.classList.toggle('open');
+            return;
+          }
+          activeTool = t;
+          closePopovers();
+          updateToolUI();
+        });
+      });
+
+      colorBtn.addEventListener('click', () => {
+        if (['pan', 'eraser', 'lasso'].includes(activeTool)) return;
+        const open = !brushPopover.classList.contains('open');
+        closePopovers();
+        if (open) { brushPopover.classList.add('open'); colorBtn.classList.add('active'); }
+      });
+
+      sizeBtn.addEventListener('click', () => {
+        if (['pan', 'lasso'].includes(activeTool)) return;
+        const open = !brushPopover.classList.contains('open');
+        closePopovers();
+        if (open) { brushPopover.classList.add('open'); sizeBtn.classList.add('active'); }
+      });
+
+      sizeSlider.addEventListener('input', e => {
+        if (['pan', 'lasso'].includes(activeTool)) return;
+        toolSizes[activeTool] = parseFloat(e.target.value);
+        updateToolUI();
+      });
+
+      focusModeBtn.addEventListener('click', () => setFocusMode(!focusMode));
+      focusRestoreBtn.addEventListener('click', () => setFocusMode(false));
+      moreFocusBtn.addEventListener('click', () => { closePopovers(); setFocusMode(true); });
+
+      imgMenuBtn.addEventListener('click', () => {
+        const open = !imagePopover.classList.contains('open');
+        closePopovers();
+        if (open) { updateImageUI(); imagePopover.classList.add('open'); }
+      });
+
+      $('pickGalleryBtn').addEventListener('click', () => { closePopovers(); galleryFileInput.value = ''; galleryFileInput.click(); });
+      $('pickCameraBtn').addEventListener('click', () => { closePopovers(); cameraFileInput.value = ''; cameraFileInput.click(); });
+      $('pasteClipBtn').addEventListener('click', pasteImageFromClipboard);
+      openAdjustBtn.addEventListener('click', () => enterImageAdjustMode());
+      adjustChip.addEventListener('click', () => enterImageAdjustMode());
+      galleryFileInput.addEventListener('change', e => { if (e.target.files[0]) compressAndInsertFile(e.target.files[0]); e.target.value = ''; });
+      cameraFileInput.addEventListener('change', e => { if (e.target.files[0]) compressAndInsertFile(e.target.files[0]); e.target.value = ''; });
+
+      let opSnap = false;
+      imgOpacitySlider.addEventListener('pointerdown', () => { opSnap = false; });
+      imgOpacitySlider.addEventListener('input', e => {
+        const sel = getSelectedImage();
+        if (!sel) return;
+        if (!opSnap) { pushUndoSnapshot(); opSnap = true; }
+        sel.opacity = parseFloat(e.target.value);
+        imgOpacityVal.textContent = `${Math.round(sel.opacity * 100)}%`;
+        redrawImages();
+        scheduleSave();
+      });
+
+      imgRot90Btn.addEventListener('click', () => { const s = getSelectedImage(); if (!s) return; pushUndoSnapshot(); s.rot = ((s.rot || 0) + 90) % 360; redrawImages(); renderLiveOverlay(); scheduleSave(); });
+      imgResetRotBtn.addEventListener('click', () => { const s = getSelectedImage(); if (!s) return; pushUndoSnapshot(); s.rot = 0; redrawImages(); renderLiveOverlay(); scheduleSave(); });
+      imgBackBtn.addEventListener('click', () => {
+        const imgs = getPage().images, i = imgs.findIndex(x => x.id === selectedImageId);
+        if (i <= 0) return; pushUndoSnapshot(); imgs.splice(i - 1, 0, imgs.splice(i, 1)[0]); redrawImages(); updateImageUI(); scheduleSave();
+      });
+      imgFrontBtn.addEventListener('click', () => {
+        const imgs = getPage().images, i = imgs.findIndex(x => x.id === selectedImageId);
+        if (i < 0 || i >= imgs.length - 1) return; pushUndoSnapshot(); imgs.splice(i + 1, 0, imgs.splice(i, 1)[0]); redrawImages(); updateImageUI(); scheduleSave();
+      });
+      imgDeleteBtn.addEventListener('click', () => {
+        const imgs = getPage().images, i = imgs.findIndex(x => x.id === selectedImageId);
+        if (i < 0) return; pushUndoSnapshot(); imgs.splice(i, 1);
+        selectedImageId = imgs.length ? imgs[Math.max(0, i - 1)].id : null;
+        if (!imgs.length) imageAdjustMode = false;
+        redrawImages(); updateImageUI(); scheduleSave(); showToast('Image deleted');
+      });
+      imgDoneBtn.addEventListener('click', exitImageAdjustMode);
+
+      lassoColorBtn.addEventListener('click', () => { buildLassoSwatches(); lassoSwatchRow.classList.toggle('open'); positionLassoBar(); });
+      lassoDupBtn.addEventListener('click', () => {
+        if (!selectedStrokes.length) return; pushUndoSnapshot();
+        const strokes = getPage().strokes, added = [];
+        selectedStrokes.forEach(i => {
+          const s = strokes[i]; if (!s) return; added.push(strokes.length);
+          strokes.push({ t: s.t, c: s.c, w: s.w, p: s.p.map(p => [Math.round((p[0] + 18) * 10) / 10, Math.round((p[1] + 18) * 10) / 10, p[2]]) });
+        });
+        selectedStrokes = added; lassoBounds = computeBounds(added); redrawInk(); renderLiveOverlay(); positionLassoBar(); scheduleSave();
+      });
+      lassoDelBtn.addEventListener('click', () => {
+        if (!selectedStrokes.length) return; pushUndoSnapshot();
+        const del = new Set(selectedStrokes);
+        getPage().strokes = getPage().strokes.filter((_, i) => !del.has(i));
+        clearLassoSelection(); redrawInk(); scheduleSave(); showToast('Selection deleted');
+      });
+      lassoDoneBtn.addEventListener('click', clearLassoSelection);
+
+      moreBtn.addEventListener('click', () => { const open = !morePopover.classList.contains('open'); closePopovers(); if (open) { updatePaperButtons(); morePopover.classList.add('open'); } });
+      document.querySelectorAll('#paperStyleBtns .seg-btn').forEach(b => b.addEventListener('click', () => { getNote().paperStyle = b.dataset.style; updatePaperButtons(); redrawPaper(); scheduleSave(); }));
+      document.querySelectorAll('#paperThemeBtns .seg-btn').forEach(b => b.addEventListener('click', () => {
+        const prev = getNote().paperTheme, next = b.dataset.theme;
+        getNote().paperTheme = next;
+        if (next === 'dark' && prev !== 'dark' && PEN_LIGHT.includes(penColor.toLowerCase())) penColor = '#eef2f9';
+        else if (next !== 'dark' && prev === 'dark' && PEN_DARK.includes(penColor.toLowerCase())) penColor = '#1a3a8a';
+        updatePaperButtons(); updateToolUI(); redrawPaper(); scheduleSave();
+      }));
+
+      $('exportPngBtn').addEventListener('click', () => { closePopovers(); exportPNG(); });
+      $('printPdfBtn').addEventListener('click', () => { closePopovers(); printPDF(); });
+      $('clearPageBtn').addEventListener('click', () => {
+        closePopovers();
+        if (!getPage().strokes.length) return showToast('No ink to clear');
+        openConfirm('Clear Page Ink?', 'Erase all handwriting on this page? Images remain intact.', 'Clear', () => {
+          pushUndoSnapshot(); clearLassoSelection(); getPage().strokes = []; redrawInk(); scheduleSave(); showToast('Ink cleared');
+        });
+      });
+      $('deletePageBtn').addEventListener('click', () => {
+        closePopovers();
+        const note = getNote();
+        if (note.pages.length <= 1) return showToast('At least 1 page is required');
+        openConfirm('Delete Page?', `Remove page ${activePageIdx + 1}?`, 'Delete', () => {
+          note.pages.splice(activePageIdx, 1);
+          if (activePageIdx >= note.pages.length) activePageIdx = note.pages.length - 1;
+          loadActiveNoteUI(); scheduleSave(); showToast('Page removed');
+        });
+      });
+
+      undoBtn.addEventListener('click', () => { const h = getHistory(); if (!h.undo.length) return; h.redo.push(makeSnapshot(getPage())); restoreSnapshot(h.undo.pop()); updateUndoButtons(); scheduleSave(); });
+      redoBtn.addEventListener('click', () => { const h = getHistory(); if (!h.redo.length) return; h.undo.push(makeSnapshot(getPage())); restoreSnapshot(h.redo.pop()); updateUndoButtons(); scheduleSave(); });
+      prevPageBtn.addEventListener('click', () => { if (activePageIdx > 0) { activePageIdx--; loadActiveNoteUI(); workspace.scrollTop = 0; } });
+      nextPageBtn.addEventListener('click', () => { if (activePageIdx < getNote().pages.length - 1) { activePageIdx++; loadActiveNoteUI(); workspace.scrollTop = 0; } });
+      addPageBtn.addEventListener('click', () => { getNote().pages.push({ strokes: [], images: [] }); activePageIdx = getNote().pages.length - 1; loadActiveNoteUI(); workspace.scrollTop = 0; scheduleSave(); showToast('Added Page ' + (activePageIdx + 1)); });
+      zoomOutBtn.addEventListener('click', () => { zoomLevel = Math.max(0.8, Math.round((zoomLevel - 0.2) * 10) / 10); updatePageBar(); resizeCanvases(true); });
+      zoomInBtn.addEventListener('click', () => { zoomLevel = Math.min(2.2, Math.round((zoomLevel + 0.2) * 10) / 10); updatePageBar(); resizeCanvases(true); });
+      noteTitleInput.addEventListener('input', e => { getNote().title = e.target.value; getNote().updatedAt = Date.now(); scheduleSave(); });
+
+      menuBtn.addEventListener('click', openDrawer);
+      closeDrawerBtn.addEventListener('click', closeDrawer);
+      drawerBackdrop.addEventListener('click', closeDrawer);
+      newNoteBtn.addEventListener('click', () => {
+        const curr = getNote();
+        const fresh = createNote('Notebook ' + (state.notes.length + 1), curr.paperStyle, curr.paperTheme);
+        state.notes.push(fresh); state.activeNoteId = fresh.id; activePageIdx = 0;
+        loadActiveNoteUI(); closeDrawer(); scheduleSave(); showToast('Created new notebook');
+      });
+
+      modalCancelBtn.addEventListener('click', closeConfirm);
+      modalConfirmBtn.addEventListener('click', () => { const fn = modalCallback; closeConfirm(); if (fn) fn(); });
+
+      workspace.addEventListener('dragover', e => { if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) { e.preventDefault(); workspace.classList.add('drag-over'); } });
+      workspace.addEventListener('dragleave', e => { if (e.target === workspace) workspace.classList.remove('drag-over'); });
+      workspace.addEventListener('drop', e => { e.preventDefault(); workspace.classList.remove('drag-over'); const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) compressAndInsertFile(f); });
+      document.addEventListener('paste', e => {
+        if (document.activeElement === noteTitleInput) return;
+        const items = e.clipboardData && e.clipboardData.items; if (!items) return;
+        for (const it of items) { if (it.type && it.type.startsWith('image/')) { const f = it.getAsFile(); if (f) { e.preventDefault(); compressAndInsertFile(f); return; } } }
+      });
+
+      document.addEventListener('pointerdown', e => {
+        if (!e.target.closest('.popover') && !e.target.closest('#colorBtn') && !e.target.closest('#sizeBtn') && !e.target.closest('#moreBtn') && !e.target.closest('#imgMenuBtn') && !e.target.closest('.tool-btn')) closePopovers();
+      });
+
+      document.addEventListener('keydown', e => {
+        if (document.activeElement === noteTitleInput) return;
+        if (e.key === 'Escape') {
+          if (focusMode) return setFocusMode(false);
+          closePopovers(); closeDrawer(); closeConfirm(); clearLassoSelection();
+          if (imageAdjustMode) exitImageAdjustMode();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redoBtn.click() : undoBtn.click(); }
+        else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redoBtn.click(); }
+      });
+
+      window.addEventListener('afterprint', () => { printArea.innerHTML = ''; });
+      let resizeTimer = null;
+      window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => resizeCanvases(false), 120); });
+
+      function boot() {
+        loadActiveNoteUI();
+        resizeCanvases(true);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot, { once: true });
+      } else {
+        boot();
+      }
+      window.addEventListener('load', () => resizeCanvases(false), { once: true });
+    })();
+  </script>
+</body>
+</html>
